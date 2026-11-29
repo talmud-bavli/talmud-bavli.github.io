@@ -61,6 +61,7 @@ footer{max-width:780px;margin:0 auto;padding:8px 12px 40px;font-size:.78rem;colo
   </div>
   <div class="row">
     <button class="pill" id="playpage">▶ 朗讀本頁</button>
+    <button class="pill" id="pause">⏸ 暫停</button>
     <button class="pill" id="stop">■ 停止</button>
     <label>速度 <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="1"> <span id="rv">1.0×</span></label>
     <select id="voice" aria-label="聲音"></select>
@@ -111,7 +112,8 @@ function todayDaf(){
   const L=CYCDAYS.length; return CYCDAYS[((days%L)+L)%L];
 }
 /* ---------- 狀態 ---------- */
-let cur={k:'Berakhot',a:0}, runId=0, playing=null;
+let cur={k:'Berakhot',a:0}, runId=0, playing=null, paused=null, curEnd=null;
+function setPauseBtn(){$('pause').textContent=paused?'▶ 繼續':'⏸ 暫停'}
 const marks=store.get('tb_marks',[]);
 const keyOf=(k,am,s)=>k+'|'+am+'|'+s;
 function saveLast(s){store.set('tb_last',{k:cur.k,am:DATA[cur.k].amudim[cur.a],s:s==null?0:s})}
@@ -164,10 +166,10 @@ function markPlaying(i){
   sp.classList.add('playing'); const b=sp.querySelector('.btn'); b.classList.add('on'); b.textContent='❚❚';
   sp.scrollIntoView({block:'center',behavior:'smooth'});
 }
-function stopAll(){runId++;playing=null;speechSynthesis.cancel();clearMark()}
+function stopAll(){runId++;playing=null;speechSynthesis.cancel();clearMark();paused=null;setPauseBtn()}
 /* endA: 播到哪一頁（含）為止；null = 只播這一句 */
 async function playFrom(k,a,s,endA){
-  const my=++runId; speechSynthesis.cancel();
+  const my=++runId; speechSynthesis.cancel(); curEnd=endA; paused=null; setPauseBtn();
   while(my===runId){
     if(k!==cur.k||a!==cur.a) await go(k,a,null,{noScroll:true});
     if(my!==runId) return;
@@ -257,6 +259,11 @@ $('prev').onclick=$('prev2').onclick=()=>step(-1);
 $('next').onclick=$('next2').onclick=()=>step(1);
 $('playpage').onclick=()=>playFrom(cur.k,cur.a,0,cur.a);
 $('stop').onclick=stopAll;
+$('pause').onclick=()=>{
+  if(paused){const q=paused;paused=null;setPauseBtn();playFrom(q.k,q.a,q.s,q.endA);return}
+  if(!playing){toast('目前沒有在朗讀');return}
+  paused={k:playing.k,a:playing.a,s:playing.s,endA:curEnd}; runId++; playing=null; speechSynthesis.cancel(); setPauseBtn();
+};
 $('rate').oninput=e=>{$('rv').textContent=(+e.target.value).toFixed(1)+'×';store.set('tb_rate',+e.target.value)};
 $('voice').onchange=e=>store.set('tb_voice',e.target.value);
 const FF=['','"Times New Roman",Times,serif','system-ui,-apple-system,"Segoe UI",Arial,sans-serif','ui-monospace,Consolas,monospace'];
