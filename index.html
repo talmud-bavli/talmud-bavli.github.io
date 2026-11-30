@@ -13,10 +13,13 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1a17;--card:#26221e;--ink:#ece5da;--mute:#a79c8e;--acc:#e0a867;--acc2:#3a3027;--line:#3a342d;--hit:#6b5514}}
 :root[data-theme=dark]{--bg:#1d1a17;--card:#26221e;--ink:#ece5da;--mute:#a79c8e;--acc:#e0a867;--acc2:#3a3027;--line:#3a342d;--hit:#6b5514}
 *{box-sizing:border-box}
-html,body{max-width:100%;overflow-x:hidden}
+html,body{max-width:100%;overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;line-height:1.7}
 header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px}
 h1{font-size:1rem;margin:0 0 6px}
+header.col .row{display:none}
+header.col .row.keep{display:flex}
+header.col .row.keep .xcol,header.col #engwrap{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:4px 0;font-size:.85rem;color:var(--mute)}
 .row>*{min-width:0}
 select,input[type=search],input[type=text]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:100%}
@@ -49,8 +52,8 @@ footer{max-width:780px;margin:0 auto;padding:8px 12px 40px;font-size:.78rem;colo
 </style>
 </head>
 <body>
-<header>
-  <h1>Talmud Bavli · 英文逐句朗讀</h1>
+<header id="hdr">
+  <h1>Talmud Bavli · 英文逐句朗讀 <button class="pill" id="hmenu" style="float:right;padding:2px 10px">▲ 收合</button></h1>
   <div class="row">
     <select id="tr" aria-label="選卷"></select>
     <select id="am" aria-label="選頁"></select>
@@ -59,12 +62,12 @@ footer{max-width:780px;margin:0 auto;padding:8px 12px 40px;font-size:.78rem;colo
     <button class="pill daf" id="daf">📅 今日 Daf Yomi</button>
     <button class="pill" id="theme" aria-label="切換深淺色">🌓 自動</button>
   </div>
-  <div class="row">
+  <div class="row keep">
     <button class="pill" id="playpage">▶ 朗讀本頁</button>
     <button class="pill" id="pause">⏸ 暫停</button>
     <button class="pill" id="stop">■ 停止</button>
-    <label>速度 <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="1"> <span id="rv">1.0×</span></label>
-    <select id="voice" aria-label="聲音"></select>
+    <label class="xcol">速度 <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="1"> <span id="rv">1.0×</span></label>
+    <select id="voice" class="xcol" aria-label="聲音"></select>
   </div>
   <div class="row">
     <button class="pill" data-p="range">範圍朗讀</button>
@@ -113,6 +116,7 @@ function todayDaf(){
 }
 /* ---------- 狀態 ---------- */
 let cur={k:'Berakhot',a:0}, runId=0, playing=null, paused=null, curEnd=null;
+function applyHM(c){$('hdr').classList.toggle('col',c);$('hmenu').textContent=c?'▼ 功能表':'▲ 收合'}
 function setPauseBtn(){$('pause').textContent=paused?'▶ 繼續':'⏸ 暫停'}
 const marks=store.get('tb_marks',[]);
 const keyOf=(k,am,s)=>k+'|'+am+'|'+s;
@@ -259,6 +263,7 @@ $('prev').onclick=$('prev2').onclick=()=>step(-1);
 $('next').onclick=$('next2').onclick=()=>step(1);
 $('playpage').onclick=()=>playFrom(cur.k,cur.a,0,cur.a);
 $('stop').onclick=stopAll;
+$('hmenu').onclick=()=>{const c=!$('hdr').classList.contains('col');applyHM(c);store.set('tb_hcol',c)};
 $('pause').onclick=()=>{
   if(paused){const q=paused;paused=null;setPauseBtn();playFrom(q.k,q.a,q.s,q.endA);return}
   if(!playing){toast('目前沒有在朗讀');return}
@@ -281,7 +286,7 @@ $('daf').onclick=async()=>{
 };
 /* ---------- 啟動 ---------- */
 (async()=>{
-  fillTractates();
+  fillTractates(); applyHM(store.get('tb_hcol',false));
   {const f=store.get('tb_ff','0');$('ff').value=f;applyFF(+f);const z=store.get('tb_fs','1.08');$('fs').value=z;document.documentElement.style.setProperty('--fs',z+'rem')}
   $('rate').value=store.get('tb_rate',1); $('rv').textContent=(+$('rate').value).toFixed(1)+'×'; $('chain').checked=store.get('tb_chain',false);
   if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}else{toast('此瀏覽器不支援語音朗讀')}
